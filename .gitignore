@@ -1,3 +1,7 @@
 *.jar
 target/
 .idea/
+pom.xml
+.vscode/
+
+tacklebox/
