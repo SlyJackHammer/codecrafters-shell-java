@@ -20,7 +20,7 @@ public class Main {
                 if (!shellInputLine.isEmpty()) {
                     switch (shellInputLine) {
                         case "exit":
-                            System.out.println("We're exiting now!");
+                            // System.out.println("We're exiting now!");
                             replStillHasInput = false;
                             break;
                     
