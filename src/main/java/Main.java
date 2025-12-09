@@ -6,7 +6,8 @@ public class Main {
         String shellInputLine = "";
         Scanner scanner = new Scanner(System.in);
 
-        // Put a limit on the iterations of the forever repl. TODO remove
+        // TODO remove
+        // Put a limit on the iterations of the forever repl. 
         int TMP_ITERATIONS_LIMIT = 1000;
         int TMP_iterations_counter = 0;
 
@@ -18,15 +19,17 @@ public class Main {
             
                 // We have a non-empty command, start the parsing
                 if (!shellInputLine.isEmpty()) {
-                    switch (shellInputLine) {
-                        case "exit":
-                            // System.out.println("We're exiting now!");
-                            replStillHasInput = false;
-                            break;
-                    
-                        default:
-                            System.out.println(shellInputLine + ": command not found");
-                            break;
+
+                    if (shellInputLine.equals("exit")) {
+                        // System.out.println("We're exiting now!");
+                        replStillHasInput = false;
+                    } else if (shellInputLine.startsWith("echo ")) {
+                        // System.out.println("Echo command");
+                        String[] echoCommand = shellInputLine.split(" ");
+                        commandEcho(echoCommand);
+                    }
+                    else {
+                        System.out.println(shellInputLine + ": command not found");
                     }
                 }
             } else {
@@ -35,5 +38,15 @@ public class Main {
             TMP_iterations_counter++;
         }
         scanner.close();
+    }
+
+    private static void commandEcho (String[] args) {
+        for (int i = 1; i < args.length; i++) {
+            System.out.print(args[i]);
+            if (i == args.length-1)
+                System.out.println("");
+            else
+                System.out.print(" ");
+        }
     }
 }
