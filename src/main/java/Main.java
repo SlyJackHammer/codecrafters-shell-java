@@ -1,11 +1,15 @@
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Scanner;
 import java.util.Set;
 
@@ -66,60 +70,102 @@ public class Main {
             if (BUILTIN_COMMANDS.contains(command))
                 System.out.println(command + " is a shell builtin");
             else {
-                /*
-                If the command is not a builtin, your shell must go through every directory in PATH. For each directory:
-                    * Check if a file with the command name exists.
-                    * Check if the file has execute permissions.
-                    * If the file exists and has execute permissions, print `<command> is <full_path>` and stop.
-                    * If the file exists but lacks execute permissions, skip it and continue to the next directory.
-                If no executable is found in any directory, print `<command>: not found`.
-                */
-                String pathEnvVar = System.getenv("PATH");
-                // String TMP_COMMAND = "ffmpeg";
-                boolean foundCommandExecutable = false;
-
-                pathSearchLoop:
-                for (String singlePathDir : pathEnvVar.split(File.pathSeparator)) {
-                    File directory = new File(singlePathDir);
-                    File[] files = directory.listFiles();
-                    
-                    if (files != null) {
-                        for (File file : files) {
-                            if (getBaseFileName(file.getName().toLowerCase()).equals(command)) {
-                                // System.out.println(file + " found in " + singlePathDir);
-                                if (Files.isExecutable(file.toPath())) {
-                                    /**
-                                     * Note: on Windows, this can include same-name files with other extensions, such as .txt or .dll
-                                     * Example:
-                                     *   $ type java
-                                     *   java is C:\Program Files\Java\jdk-21\bin\java.dll
-                                     * 
-                                     * Since java.dll comes first in the directory listing, it shows this one and breaks out, 
-                                     * even though this is not an executable binary
-                                     */
-                                    System.out.println(command + " is " + file.getPath());
-                                    foundCommandExecutable = true;
-                                    break pathSearchLoop;   // stop searching
-                                } else {
-                                    continue;
-                                }
-                            }
-                        }
-                    } else {
-                        // Directory is empty or does not exist
-                    }
-                }
-
-                if (!foundCommandExecutable)
+                // If not a builtin command, search the environment PATH for it
+                Optional<Path> pathFoundOptional = findCommandPath(command);
+                if (pathFoundOptional.isPresent())
+                    System.out.println(command + " is " + pathFoundOptional.get());
+                else
                     System.out.println(command + ": not found");
             }
         }
     }
 
-    private static String getBaseFileName(String filePathOrName) {
+    /**
+     * Given a system command string, search the environment PATH variable for an executable of the same name. Searches directories in the order given in PATH, and upon finding one, immediately returns its path. If none are found, or only non-executables are found, or any other errors, the Optional returned is empty.
+     * @param command
+     * @return 
+     */
+    private static Optional<Path> findCommandPath(String command) {
+        String pathEnvVar = System.getenv("PATH");
+
+        for (String singlePathDir : pathEnvVar.split(File.pathSeparator)) {
+            File directory = new File(singlePathDir);
+            File[] files = directory.listFiles();
+            
+            if (files != null) {
+                for (File file : files) {
+                    Map<String, String> fileNameParts = getFilenameParts(file.getName().toLowerCase());
+                    if ( command.equals(fileNameParts.get("name")) ) {
+
+                        // String fileMimeType="";
+                        // try { fileMimeType = Files.probeContentType(file.toPath()); } catch (IOException e) {}
+                        // System.out.println("MIME type: " + fileMimeType);
+
+                        if ( isExecutable(file.toPath()) ) {
+                            // stop searching, we've found the binary command path
+                            return Optional.of(file.toPath());
+                        } else {
+                            continue;
+                        }
+                    }
+                }
+            } else {
+                // Directory is empty or does not exist
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Splits a filename into its name and extension components.
+     * @param filePathOrName String representation of a full path or simple filename
+     * @return Map with these components:
+     *   "name":      simple filename, sans extension
+     *   "extension": everything after the last "." (dot) in a filename
+     */
+    private static Map<String, String> getFilenameParts(String filePathOrName) {
         Path path = Paths.get(filePathOrName);
         String fileName = path.getFileName().toString();
         int lastDot = fileName.lastIndexOf('.');
-        return lastDot > 0 ? fileName.substring(0, lastDot) : fileName;
+        Map<String, String> file = new HashMap<>();
+        if (lastDot > 0) {
+            file.put("name", fileName.substring(0, lastDot));
+            file.put("extension", fileName.substring(lastDot + 1));
+        } else {
+            file.put("name", fileName);
+            file.put("extension", "");
+        }
+        return file;
+    }
+
+    /**
+     * Determines if the given file is executable on the user's system. Input parameter is a fully qualified Path.
+     * 
+     * Caveat: on Windows, executable files can include those with other extensions, such as .txt or .dll. To avoid these being included, a lookup is performed to check against a simple library of Windows executable files, so that only the usual suspects (exe, com, bat, ...) are included.
+     * 
+     * @param filePath
+     * @return boolean
+     */
+    private static boolean isExecutable(Path filePath) {
+        final String[] windowsExecutableExtensions = {"exe", "com", "bat", "cmd", "btm", "msi", "msp", "mst", "hta", "js", "jse", "vbs", "vbe", "wsf", "wsh", "ps1", "psm1", "lnk", "pif", "shb", "jar"};
+
+        if (Files.isExecutable(filePath)) {
+        /**
+         * Note: on Windows, Files.isExecutable() can include same-name files 
+         * with other extensions, such as .txt or .dll
+         * Example:
+         *   $ type java
+         *   java is C:\Program Files\Java\jdk-21\bin\java.dll
+         * 
+         * Since java.dll comes before the .exe in the directory listing, it shows this one and breaks out, 
+         * even though this is not a console binary
+         */
+            String extension = getFilenameParts(filePath.getFileName().toString()).get("extension");
+
+            // Do additional check for files with extensions, most likely Windows files
+            if ( !extension.equals("") )
+                return Arrays.stream(windowsExecutableExtensions).anyMatch(extension::equals);
+        }
+        return false;
     }
 }
