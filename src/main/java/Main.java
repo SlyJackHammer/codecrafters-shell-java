@@ -1,5 +1,7 @@
+import java.io.BufferedReader;
 import java.io.File;
-import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -25,7 +27,7 @@ public class Main {
             System.out.print("$ ");
 
             if (scanner.hasNextLine()) {
-                shellInputLine = scanner.nextLine().trim().toLowerCase();
+                shellInputLine = scanner.nextLine().trim();
             
                 // We have a non-empty command, start the parsing
                 if (!shellInputLine.isEmpty()) {
@@ -44,7 +46,12 @@ public class Main {
                         commandType(arguments);
                     }
                     else {
-                        System.out.println(command + ": command not found");
+                        // Search for the command, and execute if found
+                        Optional<Path> pathFoundOptional = findCommandPath(command);
+                        if (pathFoundOptional.isPresent())
+                            commandRunExternalProgram( pathFoundOptional.get(), arguments);
+                        else
+                            System.out.println(command + ": command not found");
                     }
                 }
             } else {
@@ -52,6 +59,28 @@ public class Main {
             }
         }
         scanner.close();
+    }
+
+    private static void commandRunExternalProgram(Path path, ArrayList<String> arguments) {
+        // System.out.println("gonna execute this cmd now: " + path);
+        arguments.addFirst(path.getFileName().toString());
+        try {
+            Process process = new ProcessBuilder(arguments).start();
+            // System.out.println(process.info().toString());
+            // System.out.println("Exit value: " + process.exitValue());
+            InputStream is = process.getInputStream();
+            InputStreamReader isr = new InputStreamReader(is);
+            BufferedReader br = new BufferedReader(isr);
+            String line;
+
+            // System.out.printf("Output of running %s is:", arguments);
+
+            while ((line = br.readLine()) != null) {
+                System.out.println(line);
+            }
+        } catch (Exception e) {
+            System.err.println("Error: " + e.getMessage());
+        }
     }
 
     private static void commandEcho (ArrayList<String> args) {
@@ -94,13 +123,8 @@ public class Main {
             
             if (files != null) {
                 for (File file : files) {
-                    Map<String, String> fileNameParts = getFilenameParts(file.getName().toLowerCase());
+                    Map<String, String> fileNameParts = getFilenameParts(file.getName());
                     if ( command.equals(fileNameParts.get("name")) ) {
-
-                        // String fileMimeType="";
-                        // try { fileMimeType = Files.probeContentType(file.toPath()); } catch (IOException e) {}
-                        // System.out.println("MIME type: " + fileMimeType);
-
                         if ( isExecutable(file.toPath()) ) {
                             // stop searching, we've found the binary command path
                             return Optional.of(file.toPath());
@@ -118,10 +142,12 @@ public class Main {
 
     /**
      * Splits a filename into its name and extension components.
+     * 
      * @param filePathOrName String representation of a full path or simple filename
      * @return Map with these components:
-     *   "name":      simple filename, sans extension
-     *   "extension": everything after the last "." (dot) in a filename
+     *   "name":      Simple filename, sans extension
+     *   "extension": Everything after the last "." (dot) in a filename. 
+     *                If no extension, set to empty string ""
      */
     private static Map<String, String> getFilenameParts(String filePathOrName) {
         Path path = Paths.get(filePathOrName);
@@ -141,7 +167,9 @@ public class Main {
     /**
      * Determines if the given file is executable on the user's system. Input parameter is a fully qualified Path.
      * 
-     * Caveat: on Windows, executable files can include those with other extensions, such as .txt or .dll. To avoid these being included, a lookup is performed to check against a simple library of Windows executable files, so that only the usual suspects (exe, com, bat, ...) are included.
+     * Caveat: on Windows, executable files can include those with other extensions, such as .txt or .dll. 
+     * To avoid these being included, a lookup is performed to check against a simple library 
+     * of Windows executable files, so that only the usual suspects (exe, com, bat, ...) are included.
      * 
      * @param filePath
      * @return boolean
@@ -151,20 +179,17 @@ public class Main {
 
         if (Files.isExecutable(filePath)) {
         /**
-         * Note: on Windows, Files.isExecutable() can include same-name files 
+         * Note: on Windows, Files.isExecutable() can include files 
          * with other extensions, such as .txt or .dll
-         * Example:
-         *   $ type java
-         *   java is C:\Program Files\Java\jdk-21\bin\java.dll
-         * 
-         * Since java.dll comes before the .exe in the directory listing, it shows this one and breaks out, 
-         * even though this is not a console binary
          */
             String extension = getFilenameParts(filePath.getFileName().toString()).get("extension");
 
             // Do additional check for files with extensions, most likely Windows files
             if ( !extension.equals("") )
                 return Arrays.stream(windowsExecutableExtensions).anyMatch(extension::equals);
+            else
+                return true;
+                // assume executable: doesn't have an extension and does have the executable flag
         }
         return false;
     }
