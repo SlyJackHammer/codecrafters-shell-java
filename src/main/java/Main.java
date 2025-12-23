@@ -16,7 +16,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    private static Set<String> BUILTIN_COMMANDS = new HashSet<>( Arrays.asList("echo", "exit", "type"));
+    private static Set<String> BUILTIN_COMMANDS = new HashSet<>( Arrays.asList("echo", "exit", "type", "pwd"));
 
     public static void main(String[] args) {
         String shellInputLine = "";
@@ -44,6 +44,8 @@ public class Main {
                         commandEcho(arguments);
                     } else if (command.equals("type")) {
                         commandType(arguments);
+                    } else if (command.equals("pwd")) {
+                        commandPwd();
                     }
                     else {
                         // Search for the command, and execute if found
@@ -59,6 +61,14 @@ public class Main {
             }
         }
         scanner.close();
+    }
+
+    private static void commandPwd() {
+        System.out.println(getCurrentDirectory());
+    }
+
+    private static String getCurrentDirectory() {
+        return System.getProperty("user.dir");
     }
 
     private static void commandRunExternalProgram(Path path, ArrayList<String> arguments) {
@@ -78,6 +88,7 @@ public class Main {
             while ((line = br.readLine()) != null) {
                 System.out.println(line);
             }
+            is.close();
         } catch (Exception e) {
             System.err.println("Error: " + e.getMessage());
         }
