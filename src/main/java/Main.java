@@ -1,8 +1,10 @@
 import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -16,7 +18,7 @@ import java.util.Scanner;
 import java.util.Set;
 
 public class Main {
-    private static Set<String> BUILTIN_COMMANDS = new HashSet<>( Arrays.asList("echo", "exit", "type", "pwd"));
+    private static Set<String> BUILTIN_COMMANDS = new HashSet<>( Arrays.asList("echo", "exit", "type", "pwd", "cd"));
 
     public static void main(String[] args) {
         String shellInputLine = "";
@@ -46,6 +48,8 @@ public class Main {
                         commandType(arguments);
                     } else if (command.equals("pwd")) {
                         commandPwd();
+                    } else if (command.equals("cd")) {
+                        commandCd(arguments);
                     }
                     else {
                         // Search for the command, and execute if found
@@ -61,6 +65,28 @@ public class Main {
             }
         }
         scanner.close();
+    }
+
+    private static void commandCd(ArrayList<String> arguments) {
+        String newDirectory;
+
+        if (arguments.isEmpty()) {
+            // alias for `cd ~`
+            newDirectory = "~";
+        } else {
+            newDirectory = arguments.get(0);
+        }
+        Path newPath = Path.of(newDirectory);
+
+        try {
+            newPath = newPath.toRealPath();
+            System.setProperty("user.dir", newPath.toString());
+
+        } catch (NoSuchFileException e) {
+            System.err.println("cd: " + newDirectory + ": No such file or directory");
+        } catch (IOException e) {            
+        } catch (Exception e) {
+        }
     }
 
     private static void commandPwd() {
