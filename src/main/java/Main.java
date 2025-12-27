@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -19,9 +20,11 @@ import java.util.Set;
 
 public class Main {
     private static Set<String> BUILTIN_COMMANDS = new HashSet<>( Arrays.asList("echo", "exit", "type", "pwd", "cd"));
+    private static Path currentDirectory;
 
     public static void main(String[] args) {
         String shellInputLine = "";
+        currentDirectory = Path.of(System.getProperty("user.dir"));
         
         Scanner scanner = new Scanner(System.in);
 
@@ -76,25 +79,29 @@ public class Main {
         } else {
             newDirectory = arguments.get(0);
         }
-        Path newPath = Path.of(newDirectory);
-
+        
         try {
-            newPath = newPath.toRealPath();
-            System.setProperty("user.dir", newPath.toString());
+            Path newPath = currentDirectory.resolve(newDirectory);
+            newPath = newPath.toRealPath().normalize();
+            currentDirectory = newPath;
 
         } catch (NoSuchFileException e) {
             System.err.println("cd: " + newDirectory + ": No such file or directory");
+        } catch (InvalidPathException e) {
+            System.err.println("cd: Not a valid path");
         } catch (IOException e) {            
         } catch (Exception e) {
         }
+        // System.out.println("PWD: " + getCurrentDirectory());    // TMP
     }
 
     private static void commandPwd() {
         System.out.println(getCurrentDirectory());
     }
 
-    private static String getCurrentDirectory() {
-        return System.getProperty("user.dir");
+    private static Path getCurrentDirectory() {
+        // return System.getProperty("user.dir");
+        return currentDirectory;
     }
 
     private static void commandRunExternalProgram(Path path, ArrayList<String> arguments) {
