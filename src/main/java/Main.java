@@ -81,6 +81,11 @@ public class Main {
         }
         
         try {
+            if (newDirectory.equals("~")) {
+                newDirectory = System.getenv("HOME");
+                if (newDirectory == null)
+                    newDirectory = System.getProperty("user.home"); 
+            }
             Path newPath = currentDirectory.resolve(newDirectory);
             newPath = newPath.toRealPath().normalize();
             currentDirectory = newPath;
@@ -92,7 +97,6 @@ public class Main {
         } catch (IOException e) {            
         } catch (Exception e) {
         }
-        // System.out.println("PWD: " + getCurrentDirectory());    // TMP
     }
 
     private static void commandPwd() {
@@ -189,7 +193,7 @@ public class Main {
      * 
      * @param filePathOrName String representation of a full path or simple filename
      * @return Map with these components:
-     *   "name":      Simple filename, sans extension
+     *   "name":      Simple filename, sans extension.
      *   "extension": Everything after the last "." (dot) in a filename. 
      *                If no extension, set to empty string ""
      */
