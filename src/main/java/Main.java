@@ -46,11 +46,11 @@ public class Main {
                         break;
                     } else if (command.equals("echo")) {
                         // System.out.println("Echo command");
-                        commandEcho(arguments);
+                        System.out.println(commandEcho(arguments));
                     } else if (command.equals("type")) {
-                        commandType(arguments);
+                        System.out.println(commandType(arguments));
                     } else if (command.equals("pwd")) {
-                        commandPwd();
+                        System.out.println(commandPwd());
                     } else if (command.equals("cd")) {
                         commandCd(arguments);
                     }
@@ -58,7 +58,7 @@ public class Main {
                         // Search for the command, and execute if found
                         Optional<Path> pathFoundOptional = findCommandPath(command);
                         if (pathFoundOptional.isPresent())
-                            commandRunExternalProgram( pathFoundOptional.get(), arguments);
+                            System.out.print(commandRunExternalProgram( pathFoundOptional.get(), arguments));
                         else
                             System.out.println(command + ": command not found");
                     }
@@ -70,7 +70,7 @@ public class Main {
         scanner.close();
     }
 
-    private static void commandCd(ArrayList<String> arguments) {
+    private static String commandCd(ArrayList<String> arguments) {
         String newDirectory;
 
         if (arguments.isEmpty()) {
@@ -97,10 +97,12 @@ public class Main {
         } catch (IOException e) {            
         } catch (Exception e) {
         }
+        
+        return "";
     }
 
-    private static void commandPwd() {
-        System.out.println(getCurrentDirectory());
+    private static String commandPwd() {
+        return getCurrentDirectory().toString();
     }
 
     private static Path getCurrentDirectory() {
@@ -108,9 +110,10 @@ public class Main {
         return currentDirectory;
     }
 
-    private static void commandRunExternalProgram(Path path, ArrayList<String> arguments) {
+    private static String commandRunExternalProgram(Path path, ArrayList<String> arguments) {
         // System.out.println("gonna execute this cmd now: " + path);
         arguments.addFirst(path.getFileName().toString());
+        StringBuilder output = new StringBuilder();
         try {
             Process process = new ProcessBuilder(arguments).start();
             // System.out.println(process.info().toString());
@@ -123,38 +126,41 @@ public class Main {
             // System.out.printf("Output of running %s is:", arguments);
 
             while ((line = br.readLine()) != null) {
-                System.out.println(line);
+                output.append(line).append("\n");
             }
             is.close();
         } catch (Exception e) {
             System.err.println("Error: " + e.getMessage());
         }
+        return output.toString();
     }
 
-    private static void commandEcho (ArrayList<String> args) {
+    private static String commandEcho (ArrayList<String> args) {
+        StringBuilder output = new StringBuilder();
         for (Iterator<String> it = args.iterator(); it.hasNext(); ) {
-            System.out.print(it.next());
+            output.append(it.next());
             if (it.hasNext())
-                System.out.print(" ");
+                output.append(" ");
         }
-        System.out.println("");
+        return output.toString();
     }
 
-    private static void commandType(ArrayList<String> arguments) {
+    private static String commandType(ArrayList<String> arguments) {
         if (arguments != null && !arguments.isEmpty()) {
             String command = arguments.getFirst();
 
             if (BUILTIN_COMMANDS.contains(command))
-                System.out.println(command + " is a shell builtin");
+                return command + " is a shell builtin";
             else {
                 // If not a builtin command, search the environment PATH for it
                 Optional<Path> pathFoundOptional = findCommandPath(command);
                 if (pathFoundOptional.isPresent())
-                    System.out.println(command + " is " + pathFoundOptional.get());
+                    return command + " is " + pathFoundOptional.get();
                 else
-                    System.out.println(command + ": not found");
+                    return command + ": not found";
             }
         }
+        return "";
     }
 
     /**
